@@ -85,9 +85,9 @@ export function ClientInvoicePDF({ invoice, client, entries, settings, reimburse
           {entries.map(e => {
             const fee    = Number(e.flatFee ?? 0)
             const r      = reimbursement[e.id]
-            // Entries using reimbursed travel show the fee here and the travel on its own "at cost" line
-            const travel = r && r.flagged > 0 ? 0 : Number(e.travelExpenses ?? 0)
-            const lineTotal = fee + travel
+            // Each line is the fee only, so the lines add up to the Total. Travel billed at cost gets
+            // its own "at cost" line below; any other travel is never billed to the client.
+            const lineTotal = fee
 
             const dateStr = formatDateRange(e.date, e.endDate)
             const desc = [dateStr, e.locationName ?? '', e.details ?? ''].filter(Boolean).join(' — ')

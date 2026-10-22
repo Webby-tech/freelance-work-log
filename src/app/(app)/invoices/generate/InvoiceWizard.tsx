@@ -280,15 +280,20 @@ export function InvoiceWizard({ clients, settings }: Props) {
                 )}
                 {selectedClient.type === 'standard' && (
                   <>
-                    {totals.otherTravel > 0 && (
-                      <Row label="Travel expenses" value={formatCurrency(totals.otherTravel)} />
-                    )}
                     {totals.reimbursedTravel > 0 && (
                       <Row label="Travel (at cost)" value={formatCurrency(totals.reimbursedTravel)} />
                     )}
-                    <Row label="Total" value={formatCurrency(totals.grossFees + totals.otherTravel + totals.reimbursedTravel)} bold />
+                    {/* Same figure that is saved on the invoice (and shown on the confirm step) */}
+                    <Row label="Total" value={formatCurrency(totals.clientTotal)} bold />
                     {totals.reimbursedTravel > 0 && (
                       <p className="text-xs text-slate-400 text-right">of which fees: {formatCurrency(totals.grossFees)}</p>
+                    )}
+                    {/* Travel that isn't ticked "Reimbursed by client" is never billed — say so, since it's an easy tick to miss */}
+                    {totals.otherTravel > 0 && (
+                      <p className="text-xs text-slate-400 pt-1">
+                        Note: {formatCurrency(totals.otherTravel)} of travel is not on this invoice because it isn&apos;t ticked
+                        &ldquo;Reimbursed by client&rdquo;. If {selectedClient.name} reimburses it, go back and tick it on the entry first.
+                      </p>
                     )}
                   </>
                 )}

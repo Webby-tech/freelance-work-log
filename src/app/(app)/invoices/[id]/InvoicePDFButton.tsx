@@ -24,11 +24,14 @@ interface Props {
 
 export function InvoicePDFButton({ invoice, settings, entries, reimbursement, receiptsToMerge }: Props) {
   const [ready, setReady] = useState(false)
+  const receiptCount = receiptsToMerge?.length ?? 0
 
   if (!ready) {
+    // This first button only loads the PDF code; show the receipt count here too so it's
+    // visible before any click, not just on the button that appears after it.
     return (
       <Button variant="outline" size="sm" onClick={() => setReady(true)}>
-        <Download className="h-4 w-4 mr-1" /> Download PDF
+        <Download className="h-4 w-4 mr-1" /> Download PDF{receiptCount > 0 ? ` (${receiptCount} receipt${receiptCount === 1 ? '' : 's'})` : ''}
       </Button>
     )
   }

@@ -126,10 +126,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           {(invoice.entries as WorkEntry[]).map(e => {
             const fee    = Number(e.flatFee ?? 0)
             const r      = reimbursement[e.id]
-            // Entries using reimbursed travel show their fee here and the travel on its own line below
-            const travel = r && r.flagged > 0 ? 0 : Number(e.travelExpenses ?? 0)
-            // Payroll invoices: show flat fee only — travel doesn't attract commission
-            const displayAmount = isPayroll ? fee : fee + travel
+            // Each line is the fee only. Travel billed at cost (ticked "Reimbursed by client") gets its
+            // own line below; any other travel is the actor's own expense and is never billed.
+            const displayAmount = fee
             return (
               <div key={e.id} className="space-y-1">
                 <div className="flex justify-between text-sm">
@@ -157,12 +156,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 <div className="flex justify-between text-slate-600">
                   <span>Gross fees</span><span>{formatCurrency(totals.grossFees)}</span>
                 </div>
-                {/* Travel expenses only relevant for standard (client) invoices */}
-                {!isPayroll && totals.otherTravel > 0 && (
-                  <div className="flex justify-between text-slate-600">
-                    <span>Travel expenses</span><span>{formatCurrency(totals.otherTravel)}</span>
-                  </div>
-                )}
+                {/* Travel at cost only relevant for standard (client) invoices */}
                 {!isPayroll && totals.reimbursedTravel > 0 && (
                   <div className="flex justify-between text-slate-600">
                     <span>Travel (at cost)</span><span>{formatCurrency(totals.reimbursedTravel)}</span>
@@ -187,7 +181,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 {!isPayroll && (
                   <div className="flex justify-between font-semibold border-t pt-1">
                     <span>Total</span>
-                    <span>{formatCurrency(totals.grossFees + totals.otherTravel + totals.reimbursedTravel)}</span>
+                    <span>{formatCurrency(totals.clientTotal)}</span>
                   </div>
                 )}
                 {!isPayroll && totals.reimbursedTravel > 0 && (
