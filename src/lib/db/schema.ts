@@ -10,6 +10,7 @@ import {
   index,
   uniqueIndex,
   check,
+  jsonb,
 } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 import { sql } from 'drizzle-orm'
@@ -100,6 +101,22 @@ export const workEntries = pgTable('work_entries', {
   createdAt:           timestamp('created_at', { withTimezone: true }).default(sql`now()`),
   updatedAt:           timestamp('updated_at', { withTimezone: true }).default(sql`now()`),
 })
+
+// ─── Work Entry Corrections (audit trail) ─────────────────────────────────────
+// A record of any after-the-fact correction made to an entry, including one that is
+// already invoiced: what changed, why, when, and the values before and after.
+
+export const workEntryCorrections = pgTable('work_entry_corrections', {
+  id:          uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+  workEntryId: uuid('work_entry_id').notNull().references(() => workEntries.id, { onDelete: 'cascade' }),
+  correctedAt: timestamp('corrected_at', { withTimezone: true }).notNull().default(sql`now()`),
+  summary:     text('summary').notNull(),
+  reason:      text('reason').notNull(),
+  before:      jsonb('before'),
+  after:       jsonb('after'),
+}, t => [
+  index('work_entry_corrections_entry_idx').on(t.workEntryId),
+])
 
 // ─── Travel Expense Items ─────────────────────────────────────────────────────
 

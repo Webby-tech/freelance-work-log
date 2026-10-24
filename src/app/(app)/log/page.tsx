@@ -4,6 +4,7 @@ import { getEntries } from '@/lib/db/queries/entries'
 import { getClients } from '@/lib/db/queries/clients'
 import { getReimbursementByEntry } from '@/lib/db/queries/travel-expenses'
 import { getTravelReceiptStatus } from '@/lib/db/queries/receipts'
+import { getCorrectionsByEntry } from '@/lib/db/queries/corrections'
 import { getCurrentTaxYear, getTaxYearForDate } from '@/lib/tax-year'
 import { Button } from '@/components/ui/button'
 import { EntryTable } from '@/components/work-entry/EntryTable'
@@ -44,6 +45,7 @@ export default async function LogPage({
   ])
   const reimbursement = await getReimbursementByEntry(entries.map(e => e.id))
   const receiptStatus = await getTravelReceiptStatus(entries.map(e => e.id))
+  const corrections   = await getCorrectionsByEntry(entries.map(e => e.id))
 
   return (
     <div className="max-w-5xl mx-auto p-6 space-y-5">
@@ -64,6 +66,7 @@ export default async function LogPage({
         selectedYear={selectedYear}
         reimbursement={reimbursement}
         receiptStatus={receiptStatus}
+        corrections={corrections}
       />
     </div>
   )

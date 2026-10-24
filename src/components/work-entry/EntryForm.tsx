@@ -370,6 +370,7 @@ export function EntryForm({ clients, settings, existing, existingTravelItems, it
             initialOverrideOriginPc={existing?.overrideOriginPc ?? ''}
             initialUseHome={existing?.useHomeAsOrigin ?? true}
             initialReturnMiles={existing?.returnMiles ?? null}
+            initialManual={existing?.returnMiles != null && !existing?.calculatedMilesRaw}
             onMileageChange={setMileageData}
           />
           <Separator />

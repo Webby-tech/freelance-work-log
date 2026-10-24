@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { usePostcodeLookup } from '@/hooks/usePostcodeLookup'
 import { useMileageCalc } from '@/hooks/useMileageCalc'
 import { Input } from '@/components/ui/input'
@@ -18,6 +18,8 @@ interface Props {
   initialOverrideOriginPc?: string
   initialUseHome?: boolean
   initialReturnMiles?: number | null
+  // Saved miles were typed by hand (no calculated distance behind them)
+  initialManual?: boolean
   onMileageChange: (data: {
     locationPostcode: string
     locationLat: number | null
@@ -39,17 +41,27 @@ export function MileageField({
   initialOverrideOriginPc = '',
   initialUseHome = true,
   initialReturnMiles = null,
+  initialManual = false,
   onMileageChange,
 }: Props) {
   const [destPc,      setDestPc]      = useState(initialDestPc)
   const [useHome,     setUseHome]     = useState(initialUseHome)
   const [originPc,    setOriginPc]    = useState(initialOverrideOriginPc)
   const [manualMiles, setManualMiles] = useState(initialReturnMiles != null ? String(initialReturnMiles) : '')
-  const [useManual,   setUseManual]   = useState(false)
+  const [useManual,   setUseManual]   = useState(initialManual)
+
+  // Mileage is only (re)calculated, or overwritten, once something that feeds it has been
+  // changed. Merely opening a saved entry must leave its stored miles exactly as they are.
+  const [changed, setChanged] = useState(false)
+  const initialDays = useRef(numDays)
+  const active = changed || numDays !== initialDays.current
 
   // Allow parent to push a postcode in (e.g. from location name search)
   useEffect(() => {
-    if (destPcOverride) setDestPc(destPcOverride)
+    if (destPcOverride) {
+      setChanged(true)
+      setDestPc(destPcOverride)
+    }
   }, [destPcOverride])
 
   const dest   = usePostcodeLookup()
@@ -65,12 +77,13 @@ export function MileageField({
     : origin.result
 
   const { mileage, loading: milesLoading } = useMileageCalc(
-    effectiveOrigin && !useManual ? { postcode: effectiveOrigin.postcode, lat: effectiveOrigin.lat, lng: effectiveOrigin.lng } : null,
-    dest.result && !useManual ? dest.result : null
+    effectiveOrigin && !useManual && active ? { postcode: effectiveOrigin.postcode, lat: effectiveOrigin.lat, lng: effectiveOrigin.lng } : null,
+    dest.result && !useManual && active ? dest.result : null
   )
 
   // Propagate changes to parent
   useEffect(() => {
+    if (!active) return   // untouched saved entry: keep exactly what is stored
     if (useManual) {
       // Manual entry: save exactly what the user typed — no days multiplier
       const m = parseInt(manualMiles) || null
@@ -97,8 +110,22 @@ export function MileageField({
         calculatedMilesRaw: mileage.rawOneWay,
         returnMiles:        mileage.returnRounded * numDays,
       })
+    } else {
+      // No valid route (postcode cleared, not found, or the calculation is still running):
+      // there is no calculated mileage, so don't leave an old figure behind to be saved.
+      onMileageChange({
+        locationPostcode:   destPc,
+        locationLat:        dest.result?.lat ?? null,
+        locationLng:        dest.result?.lng ?? null,
+        useHomeAsOrigin:    useHome,
+        overrideOriginPc:   useHome ? null : originPc,
+        overrideOriginLat:  useHome ? null : (origin.result?.lat ?? null),
+        overrideOriginLng:  useHome ? null : (origin.result?.lng ?? null),
+        calculatedMilesRaw: null,
+        returnMiles:        null,
+      })
     }
-  }, [mileage, manualMiles, useManual, destPc, dest.result, useHome, originPc, origin.result, numDays])
+  }, [active, mileage, manualMiles, useManual, destPc, dest.result, useHome, originPc, origin.result, numDays])
 
   return (
     <div className="space-y-3">
@@ -108,7 +135,7 @@ export function MileageField({
         <div className="flex items-center gap-2 mt-1">
           <Input
             value={destPc}
-            onChange={e => setDestPc(e.target.value.toUpperCase())}
+            onChange={e => { setChanged(true); setDestPc(e.target.value.toUpperCase()) }}
             placeholder="e.g. W1A 1AA"
             className="uppercase"
           />
@@ -129,7 +156,7 @@ export function MileageField({
         </span>
         <div className="flex items-center gap-2">
           <span className="text-xs text-slate-500">Override origin</span>
-          <Switch checked={!useHome} onCheckedChange={v => setUseHome(!v)} />
+          <Switch checked={!useHome} onCheckedChange={v => { setChanged(true); setUseHome(!v) }} />
         </div>
       </div>
 
@@ -139,7 +166,7 @@ export function MileageField({
           <div className="flex items-center gap-2 mt-1">
             <Input
               value={originPc}
-              onChange={e => setOriginPc(e.target.value.toUpperCase())}
+              onChange={e => { setChanged(true); setOriginPc(e.target.value.toUpperCase()) }}
               placeholder="e.g. NG1 1AA"
               className="uppercase"
             />
@@ -147,6 +174,14 @@ export function MileageField({
             {origin.result && <MapPin className="h-4 w-4 text-green-500" />}
           </div>
           {origin.error && <p className="text-xs text-red-500 mt-1">{origin.error}</p>}
+        </div>
+      )}
+
+      {/* A saved entry opened without changes: show what is stored, don't recalculate it */}
+      {!active && !useManual && initialReturnMiles != null && (
+        <div className="flex items-center gap-3 rounded-md bg-slate-50 border px-3 py-2">
+          <Badge variant="secondary">{initialReturnMiles} miles</Badge>
+          <span className="text-xs text-slate-500">Saved mileage — change the postcode or origin to recalculate</span>
         </div>
       )}
 
@@ -170,7 +205,7 @@ export function MileageField({
 
       {/* Manual override */}
       <div className="flex items-center gap-2">
-        <Switch checked={useManual} onCheckedChange={setUseManual} />
+        <Switch checked={useManual} onCheckedChange={v => { setChanged(true); setUseManual(v) }} />
         <span className="text-xs text-slate-500">Enter miles manually</span>
       </div>
 
@@ -181,7 +216,7 @@ export function MileageField({
             <Input
               type="number" min="0" step="5"
               value={manualMiles}
-              onChange={e => setManualMiles(e.target.value)}
+              onChange={e => { setChanged(true); setManualMiles(e.target.value) }}
               className="w-28"
             />
             <span className="text-xs text-slate-500">miles</span>

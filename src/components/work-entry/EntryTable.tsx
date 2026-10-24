@@ -6,9 +6,10 @@ import { toast } from 'sonner'
 import type { Client } from '@/lib/db/schema'
 import type { WorkEntryWithClient } from '@/lib/db/queries/entries'
 import { deleteEntryAction } from '@/actions/entry.actions'
-import { formatCurrency, formatDateRange } from '@/lib/utils'
+import { formatCurrency, formatDate, formatDateRange } from '@/lib/utils'
 import { parseCap, claimsMileageAndReimbursedTravel, type EntryReimbursement } from '@/lib/reimbursement'
 import type { TravelReceiptStatus } from '@/lib/db/queries/receipts'
+import type { CorrectionView } from '@/lib/db/queries/corrections'
 import { Paperclip } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -23,9 +24,11 @@ interface Props {
   reimbursement?: Record<string, EntryReimbursement>
   // Only entries that have travel expense items appear here
   receiptStatus?: Record<string, TravelReceiptStatus>
+  // Only entries that have been corrected after the fact appear here
+  corrections?: Record<string, CorrectionView[]>
 }
 
-export function EntryTable({ entries, clients, taxYears, selectedYear, reimbursement = {}, receiptStatus = {} }: Props) {
+export function EntryTable({ entries, clients, taxYears, selectedYear, reimbursement = {}, receiptStatus = {}, corrections = {} }: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -130,6 +133,7 @@ export function EntryTable({ entries, clients, taxYears, selectedYear, reimburse
             const r         = reimbursement[e.id]
             const cap       = parseCap(e.travelReimbursementCap)
             const rs        = receiptStatus[e.id]
+            const fixes     = corrections[e.id] ?? []
 
             return (
               <div
@@ -161,6 +165,11 @@ export function EntryTable({ entries, clients, taxYears, selectedYear, reimburse
                         <span>Travel {formatCurrency(travel)}</span>
                       )}
                     </div>
+                    {fixes.map(f => (
+                      <p key={f.id} className="mt-1 text-xs text-slate-500" data-testid="entry-correction">
+                        <span className="font-medium">Corrected {formatDate(f.correctedAt.slice(0, 10))}:</span> {f.summary} — {f.reason}
+                      </p>
+                    ))}
                     {rs && (
                       <p
                         className={`mt-1 flex items-center gap-1 text-xs ${rs.itemsWithReceipts === rs.items ? 'text-green-700' : 'text-amber-700'}`}
