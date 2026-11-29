@@ -28,7 +28,7 @@ export default async function ReceiptsPage({
   const end   = activeTY.end.toISOString().split('T')[0]
 
   const rows = await getExpenseLedger(start, end)
-  const missing = rows.filter(r => r.receipts.length === 0)
+  const missing = rows.filter(r => !r.receiptNotRequired && r.receipts.length === 0)
   const shown = onlyMissing ? missing : rows
   const cover = summariseCoverage(rows)
 
@@ -127,15 +127,19 @@ export default async function ReceiptsPage({
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-sm font-medium">{formatCurrency(r.amount)}</span>
-                    <ReceiptBadge count={r.receipts.length} />
+                    {r.receiptNotRequired
+                      ? <span className="text-[11px] text-slate-500">Mileage · no receipt needed</span>
+                      : <ReceiptBadge count={r.receipts.length} />}
                   </div>
                 </div>
-                <ReceiptAttachments
-                  parentType={r.kind}
-                  parentId={r.id}
-                  receipts={r.receipts}
-                  canDelete={!r.locked}
-                />
+                {!r.receiptNotRequired && (
+                  <ReceiptAttachments
+                    parentType={r.kind}
+                    parentId={r.id}
+                    receipts={r.receipts}
+                    canDelete={!r.locked}
+                  />
+                )}
               </CardContent>
             </Card>
           ))}

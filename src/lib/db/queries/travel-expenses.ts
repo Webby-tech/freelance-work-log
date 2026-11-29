@@ -19,6 +19,8 @@ export interface TravelItemInput {
   description: string
   amount: string
   reimbursed?: boolean
+  miles?: string | null        // mileage items only
+  ratePerMile?: string | null
 }
 
 // Saves an entry's travel items and returns the new total.
@@ -58,7 +60,7 @@ export async function replaceTravelExpenseItems(
       if (item.id && existingIds.has(item.id)) {
         await tx
           .update(travelExpenseItems)
-          .set({ description: item.description, amount: item.amount, reimbursed: item.reimbursed ?? false })
+          .set({ description: item.description, amount: item.amount, reimbursed: item.reimbursed ?? false, miles: item.miles ?? null, ratePerMile: item.ratePerMile ?? null })
           .where(eq(travelExpenseItems.id, item.id))
       } else {
         await tx.insert(travelExpenseItems).values({
@@ -66,6 +68,8 @@ export async function replaceTravelExpenseItems(
           description: item.description,
           amount: item.amount,
           reimbursed: item.reimbursed ?? false,
+          miles: item.miles ?? null,
+          ratePerMile: item.ratePerMile ?? null,
         })
       }
     }

@@ -2,6 +2,7 @@ import { and, between, desc, eq, inArray } from 'drizzle-orm'
 import { db } from '../index'
 import { clients, expenses, receipts, travelExpenseItems, workEntries } from '../schema'
 import type { NewReceipt, Receipt, ReceiptParentType } from '../schema'
+import { describeMileage, isMileageItem } from '../../mileage-items'
 
 // What the browser is allowed to see about a receipt. Deliberately has NO storage key:
 // files are only ever fetched through the authenticated /api/receipts/[id] route.
@@ -101,7 +102,7 @@ export async function getTravelReceiptStatus(entryIds: string[]): Promise<Record
   if (entryIds.length === 0) return {}
   const [items, receiptRows] = await Promise.all([
     db
-      .select({ id: travelExpenseItems.id, entryId: travelExpenseItems.workEntryId })
+      .select({ id: travelExpenseItems.id, entryId: travelExpenseItems.workEntryId, miles: travelExpenseItems.miles })
       .from(travelExpenseItems)
       .where(inArray(travelExpenseItems.workEntryId, entryIds)),
     db
@@ -117,9 +118,11 @@ export async function getTravelReceiptStatus(entryIds: string[]): Promise<Record
   for (const it of items) {
     const s = (out[it.entryId] ??= { items: 0, itemsWithReceipts: 0, receipts: 0 })
     const n = perItem.get(it.id) ?? 0
+    s.receipts += n
+    // Mileage items need no receipt, so they don't count towards "missing a receipt".
+    if (isMileageItem(it)) continue
     s.items += 1
     if (n > 0) s.itemsWithReceipts += 1
-    s.receipts += n
   }
   return out
 }
@@ -134,6 +137,7 @@ export interface LedgerRow {
   amount: number
   detail: string          // category, or "job — client" for travel items
   reimbursed: boolean
+  receiptNotRequired: boolean  // mileage items: nothing to attach
   locked: boolean         // on an invoiced entry
   receipts: ReceiptView[]
 }
@@ -147,6 +151,8 @@ export async function getExpenseLedger(start: string, end: string): Promise<Ledg
         description: travelExpenseItems.description,
         amount: travelExpenseItems.amount,
         reimbursed: travelExpenseItems.reimbursed,
+        miles: travelExpenseItems.miles,
+        ratePerMile: travelExpenseItems.ratePerMile,
         date: workEntries.date,
         location: workEntries.locationName,
         invoiceId: workEntries.invoiceId,
@@ -172,6 +178,7 @@ export async function getExpenseLedger(start: string, end: string): Promise<Ledg
       amount: Number(e.amount),
       detail: e.category,
       reimbursed: false,
+      receiptNotRequired: false,
       locked: false,
       receipts: proReceipts[e.id] ?? [],
     })),
@@ -179,10 +186,11 @@ export async function getExpenseLedger(start: string, end: string): Promise<Ledg
       kind: 'travel_expense_item' as const,
       id: t.id,
       date: t.date,
-      description: t.description,
+      description: isMileageItem(t) ? `${t.description} (${describeMileage(t.miles, t.ratePerMile)})` : t.description,
       amount: Number(t.amount),
       detail: `${t.location} — ${t.client}`,
       reimbursed: t.reimbursed,
+      receiptNotRequired: isMileageItem(t),
       locked: !!t.invoiceId,
       receipts: travelReceipts[t.id] ?? [],
     })),
@@ -201,6 +209,7 @@ export function summariseCoverage(rows: LedgerRow[]): ReceiptCoverage {
     travel:       { total: 0, withReceipts: 0 },
   }
   for (const r of rows) {
+    if (r.receiptNotRequired) continue   // mileage: not part of receipt coverage
     const bucket = r.kind === 'professional_expense' ? cover.professional : cover.travel
     bucket.total += 1
     if (r.receipts.length > 0) bucket.withReceipts += 1

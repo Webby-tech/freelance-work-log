@@ -7,6 +7,7 @@ import { createEntryAction, updateEntryAction, type TravelItem } from '@/actions
 import { getStandardMileageRateForDate } from '@/lib/tax-year'
 import { calculateReimbursement, claimsMileageAndReimbursedTravel } from '@/lib/reimbursement'
 import { formatCurrency } from '@/lib/utils'
+import { mileageItemAmount } from '@/lib/mileage-items'
 import { MileageField } from './MileageField'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -109,6 +110,19 @@ export function EntryForm({ clients, settings, existing, existingTravelItems, it
       setTravelCap(def ? String(Number(def)) : '')
     }
   }
+
+  // A mileage item has `miles` set ('' while still being typed); cost items have it null.
+  const isMileageRow = (i: TravelItem) => i.miles !== null && i.miles !== undefined
+  const updateItem = (idx: number, patch: Partial<TravelItem>) =>
+    setTravelItems(prev => prev.map((it, i) => {
+      if (i !== idx) return it
+      const next = { ...it, ...patch }
+      if (isMileageRow(next)) {
+        const amt = mileageItemAmount(next.miles, next.ratePerMile)
+        next.amount = amt > 0 ? amt.toFixed(2) : ''
+      }
+      return next
+    }))
 
   // Same filter the save uses, so the summary matches what gets stored.
   const validTravelItems = travelItems.filter(i => i.description.trim() && Number(i.amount) > 0)
@@ -377,30 +391,36 @@ export function EntryForm({ clients, settings, existing, existingTravelItems, it
           <div>
             <Label className="text-xs">Travel expenses</Label>
             <div className="mt-1 space-y-2">
-              {travelItems.map((item, idx) => (
+              {travelItems.map((item, idx) => {
+                const mileage = isMileageRow(item)
+                const nReceipts = item.id ? (itemReceipts[item.id]?.length ?? 0) : 0
+                return (
                 <div key={idx} className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Input
                       value={item.description}
-                      onChange={e => setTravelItems(prev => prev.map((it, i) => i === idx ? { ...it, description: e.target.value } : it))}
-                      placeholder="e.g. Parking, Train fare, Toll"
+                      onChange={e => updateItem(idx, { description: e.target.value })}
+                      placeholder={mileage ? 'e.g. Home to Dartford station (return)' : 'e.g. Parking, Train fare, Toll'}
                       className="flex-1"
                     />
-                    <span className="text-sm text-slate-500 shrink-0">£</span>
-                    <Input
-                      type="number" min="0" step="0.01"
-                      value={item.amount}
-                      onChange={e => setTravelItems(prev => prev.map((it, i) => i === idx ? { ...it, amount: e.target.value } : it))}
-                      placeholder="0.00"
-                      className="w-24 shrink-0"
-                    />
+                    {!mileage && (
+                      <>
+                        <span className="text-sm text-slate-500 shrink-0">£</span>
+                        <Input
+                          type="number" min="0" step="0.01"
+                          value={item.amount}
+                          onChange={e => updateItem(idx, { amount: e.target.value })}
+                          placeholder="0.00"
+                          className="w-24 shrink-0"
+                        />
+                      </>
+                    )}
                     <Button
                       type="button" variant="ghost" size="icon"
                       className="h-8 w-8 text-red-400 hover:text-red-600 shrink-0"
                       onClick={() => {
-                        const n = item.id ? (itemReceipts[item.id]?.length ?? 0) : 0
-                        if (n > 0 && !confirm(
-                          `Remove "${item.description || 'this expense'}"?\n\nIts ${n} attached receipt${n === 1 ? '' : 's'} will be permanently deleted when you save the entry.`
+                        if (nReceipts > 0 && !confirm(
+                          `Remove "${item.description || 'this expense'}"?\n\nIts ${nReceipts} attached receipt${nReceipts === 1 ? '' : 's'} will be permanently deleted when you save the entry.`
                         )) return
                         setTravelItems(prev => prev.filter((_, i) => i !== idx))
                       }}
@@ -408,29 +428,75 @@ export function EntryForm({ clients, settings, existing, existingTravelItems, it
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                  <label className="flex items-center gap-2 pl-1 text-xs text-slate-600 cursor-pointer w-fit">
-                    <Checkbox
-                      checked={!!item.reimbursed}
-                      onCheckedChange={checked => setTravelItems(prev => prev.map((it, i) => i === idx ? { ...it, reimbursed: !!checked } : it))}
-                    />
-                    Reimbursed by client
-                  </label>
+                  {mileage && (
+                    <div className="flex items-center gap-1.5 pl-1 text-sm text-slate-600 flex-wrap" data-testid="mileage-item">
+                      <Input
+                        type="number" min="0" step="0.1" inputMode="decimal"
+                        value={item.miles ?? ''}
+                        onChange={e => updateItem(idx, { miles: e.target.value })}
+                        placeholder="Miles"
+                        aria-label="Miles"
+                        className="w-20"
+                      />
+                      <span className="shrink-0">mi × £</span>
+                      <Input
+                        type="number" min="0" step="0.01" inputMode="decimal"
+                        value={item.ratePerMile ?? ''}
+                        onChange={e => updateItem(idx, { ratePerMile: e.target.value })}
+                        placeholder="0.45"
+                        aria-label="Rate per mile (£)"
+                        className="w-20"
+                      />
+                      <span className="shrink-0">/mi =</span>
+                      <strong className="shrink-0">{formatCurrency(Number(item.amount || 0))}</strong>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 pl-1">
+                    <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer w-fit">
+                      <Checkbox
+                        checked={!!item.reimbursed}
+                        onCheckedChange={checked => updateItem(idx, { reimbursed: !!checked })}
+                      />
+                      Reimbursed by client
+                    </label>
+                    <button
+                      type="button"
+                      className="text-xs text-blue-600 hover:underline"
+                      onClick={() => updateItem(idx, mileage
+                        ? { miles: null, ratePerMile: null }
+                        : { miles: '', ratePerMile: '', amount: '' })}
+                    >
+                      {mileage ? 'Claim as a cost instead' : 'Claim as mileage instead'}
+                    </button>
+                  </div>
                   <div className="pl-1">
-                    {item.id ? (
+                    {mileage && nReceipts === 0 ? (
+                      <p className="text-xs text-slate-400">Mileage claim — no receipt needed.</p>
+                    ) : item.id ? (
                       <ReceiptAttachments parentType="travel_expense_item" parentId={item.id} receipts={itemReceipts[item.id] ?? []} />
                     ) : (
                       <p className="text-xs text-slate-400">Save the entry first, then you can attach a receipt to this expense.</p>
                     )}
                   </div>
                 </div>
-              ))}
-              <Button
-                type="button" variant="outline" size="sm"
-                className="w-full text-xs"
-                onClick={() => setTravelItems(prev => [...prev, { description: '', amount: '', reimbursed: false }])}
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" />Add travel expense
-              </Button>
+                )
+              })}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button" variant="outline" size="sm"
+                  className="text-xs"
+                  onClick={() => setTravelItems(prev => [...prev, { description: '', amount: '', reimbursed: false }])}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />Add travel expense
+                </Button>
+                <Button
+                  type="button" variant="outline" size="sm"
+                  className="text-xs"
+                  onClick={() => setTravelItems(prev => [...prev, { description: 'Mileage', amount: '', reimbursed: false, miles: '', ratePerMile: '' }])}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />Add mileage
+                </Button>
+              </div>
             </div>
           </div>
 

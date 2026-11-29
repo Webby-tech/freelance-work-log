@@ -3,10 +3,22 @@ import { revalidatePath } from 'next/cache'
 import { createEntry, updateEntry, deleteEntry } from '@/lib/db/queries/entries'
 import { replaceTravelExpenseItems } from '@/lib/db/queries/travel-expenses'
 import { parseCap } from '@/lib/reimbursement'
+import { isMileageItem, mileageItemAmount } from '@/lib/mileage-items'
 import type { NewWorkEntry, WorkEntry } from '@/lib/db/schema'
 
 // `id` is set for items that already exist, so saving keeps their receipts attached.
-export type TravelItem = { id?: string; description: string; amount: string; reimbursed?: boolean }
+// `miles`/`ratePerMile` are set only for mileage items, whose amount is miles × rate.
+export type TravelItem = {
+  id?: string; description: string; amount: string; reimbursed?: boolean
+  miles?: string | null; ratePerMile?: string | null
+}
+
+// The server is the authority on a mileage item's amount: recompute it from miles × rate.
+function normaliseItems(items: TravelItem[]): TravelItem[] {
+  return items.map(i => isMileageItem(i)
+    ? { ...i, miles: String(Number(i.miles)), ratePerMile: String(Number(i.ratePerMile)), amount: mileageItemAmount(i.miles, i.ratePerMile).toFixed(2) }
+    : { ...i, miles: null, ratePerMile: null })
+}
 
 // Empty / invalid / negative cap → null (no cap). Otherwise stored as a 2dp string.
 function normaliseCap(cap: string | null | undefined): string | null {
@@ -16,8 +28,9 @@ function normaliseCap(cap: string | null | undefined): string | null {
 
 export async function createEntryAction(
   values: Omit<NewWorkEntry, 'id' | 'createdAt' | 'updatedAt'>,
-  travelItems: TravelItem[] = []
+  rawItems: TravelItem[] = []
 ) {
+  const travelItems = normaliseItems(rawItems)
   const total  = travelItems.reduce((s, i) => s + Number(i.amount), 0)
   const entry  = await createEntry({
     ...values,
@@ -36,8 +49,9 @@ export async function createEntryAction(
 export async function updateEntryAction(
   id: string,
   values: Partial<WorkEntry>,
-  travelItems: TravelItem[] = []
+  rawItems: TravelItem[] = []
 ) {
+  const travelItems = normaliseItems(rawItems)
   const total = travelItems.reduce((s, i) => s + Number(i.amount), 0)
   const entry = await updateEntry(id, {
     ...values,

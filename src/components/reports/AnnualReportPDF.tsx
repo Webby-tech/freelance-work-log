@@ -8,6 +8,7 @@ import type { Expense, UserSettings } from '@/lib/db/schema'
 import type { TaxYear } from '@/lib/tax-year'
 import { getStandardMileageRateForTaxYear, MILEAGE_RATE_REDUCED, MILEAGE_THRESHOLD } from '@/lib/tax-year'
 import { calculateReimbursement } from '@/lib/reimbursement'
+import { describeMileage, isMileageItem } from '@/lib/mileage-items'
 import type { ReceiptCoverage } from '@/lib/db/queries/receipts'
 
 const c = {
@@ -320,7 +321,7 @@ export function AnnualReportPDF({ taxYear, isPartial, entries, invoices, expense
             if (hasTravelExpenses) {
               if (e.travelItems && e.travelItems.length > 0) {
                 e.travelItems.forEach((item, idx) => {
-                  travelRows.push({ key: `${e.id}-t${idx}`, date: firstRow && idx === 0 ? dateStr : '', job: firstRow && idx === 0 ? job : '', description: item.reimbursed ? `${item.description} (reimbursed by client)` : item.description, amount: Number(item.amount) })
+                  travelRows.push({ key: `${e.id}-t${idx}`, date: firstRow && idx === 0 ? dateStr : '', job: firstRow && idx === 0 ? job : '', description: `${item.description}${isMileageItem(item) ? ` (${describeMileage(item.miles, item.ratePerMile)})` : ''}${item.reimbursed ? ' (reimbursed by client)' : ''}`, amount: Number(item.amount) })
                   firstRow = false
                 })
               } else {

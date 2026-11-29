@@ -170,7 +170,7 @@ export function EntryTable({ entries, clients, taxYears, selectedYear, reimburse
                         <span className="font-medium">Corrected {formatDate(f.correctedAt.slice(0, 10))}:</span> {f.summary} — {f.reason}
                       </p>
                     ))}
-                    {rs && (
+                    {rs && rs.items > 0 && (
                       <p
                         className={`mt-1 flex items-center gap-1 text-xs ${rs.itemsWithReceipts === rs.items ? 'text-green-700' : 'text-amber-700'}`}
                         data-testid="travel-receipts"

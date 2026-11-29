@@ -127,6 +127,10 @@ export const travelExpenseItems = pgTable('travel_expense_items', {
   amount:      numeric('amount', { precision: 10, scale: 2 }).notNull(),
   // true = billed to the client at cost (pass-through: excluded from tax income and expenses)
   reimbursed:  boolean('reimbursed').notNull().default(false),
+  // Mileage items (miles set): amount = miles × rate_per_mile, no receipt needed.
+  // Used when a client pays its own mileage rate on a leg of the journey.
+  miles:       numeric('miles', { precision: 7, scale: 1 }),
+  ratePerMile: numeric('rate_per_mile', { precision: 5, scale: 3 }),
   createdAt:   timestamp('created_at', { withTimezone: true }).default(sql`now()`),
 })
 
