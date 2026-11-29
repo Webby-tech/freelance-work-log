@@ -443,12 +443,13 @@ export function EntryForm({ clients, settings, existing, existingTravelItems, it
                         type="number" min="0" step="0.01" inputMode="decimal"
                         value={item.ratePerMile ?? ''}
                         onChange={e => updateItem(idx, { ratePerMile: e.target.value })}
-                        placeholder="0.45"
+                        placeholder="rate"
                         aria-label="Rate per mile (£)"
                         className="w-20"
                       />
                       <span className="shrink-0">/mi =</span>
                       <strong className="shrink-0">{formatCurrency(Number(item.amount || 0))}</strong>
+                      <p className="basis-full text-xs text-slate-400">Type the rate the client pays in pounds, e.g. 0.45 for 45p a mile.</p>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2 pl-1">

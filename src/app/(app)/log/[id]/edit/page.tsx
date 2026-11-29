@@ -72,7 +72,7 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
         clients={clients}
         settings={settings}
         existing={entry}
-        existingTravelItems={travelItems.map(i => ({ id: i.id, description: i.description, amount: String(i.amount), reimbursed: i.reimbursed, miles: i.miles, ratePerMile: i.ratePerMile }))}
+        existingTravelItems={travelItems.map(i => ({ id: i.id, description: i.description, amount: String(i.amount), reimbursed: i.reimbursed, miles: i.miles === null ? null : String(Number(i.miles)), ratePerMile: i.ratePerMile === null ? null : String(Number(i.ratePerMile)) }))}
         itemReceipts={itemReceipts}
       />
     </div>
