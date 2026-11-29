@@ -6,6 +6,7 @@ import { Fragment } from 'react'
 import type { Invoice, Client, WorkEntry, UserSettings } from '@/lib/db/schema'
 import type { EntryReimbursement } from '@/lib/reimbursement'
 import { calculateInvoiceTotals } from '@/lib/invoicing'
+import { invoiceItemLabel } from '@/lib/mileage-items'
 import { formatDate, formatDateRange } from '@/lib/utils'
 
 const styles = StyleSheet.create({
@@ -98,7 +99,28 @@ export function ClientInvoicePDF({ invoice, client, entries, settings, reimburse
                   <Text style={styles.colLeft}>{desc}</Text>
                   <Text style={styles.colRight}>{`£${lineTotal.toFixed(2)}`}</Text>
                 </View>
-                {r && r.billable > 0 ? (
+                {r && r.billable > 0 && r.lines && r.lines.length > 0 ? (
+                  <>
+                    {/* Itemised so the client can match each line to its receipt; the lines
+                        (less any amount above the cap) add up to the travel billed. */}
+                    <View style={[styles.row, { borderBottomWidth: 0 }]}>
+                      <Text style={[styles.colLeft, { color: '#64748b' }]}>{`Travel (at cost) — ${e.locationName ?? dateStr}:`}</Text>
+                      <Text style={styles.colRight}>{''}</Text>
+                    </View>
+                    {r.lines.map((l, i) => (
+                      <View key={i} style={styles.row}>
+                        <Text style={[styles.colLeft, { color: '#64748b', paddingLeft: 10 }]}>{invoiceItemLabel(l)}</Text>
+                        <Text style={styles.colRight}>{`£${l.amount.toFixed(2)}`}</Text>
+                      </View>
+                    ))}
+                    {r.excess > 0 ? (
+                      <View style={styles.row}>
+                        <Text style={[styles.colLeft, { color: '#64748b', paddingLeft: 10 }]}>{`Less: above agreed travel cap of £${(r.cap ?? 0).toFixed(2)}`}</Text>
+                        <Text style={styles.colRight}>{`-£${r.excess.toFixed(2)}`}</Text>
+                      </View>
+                    ) : null}
+                  </>
+                ) : r && r.billable > 0 ? (
                   <View style={styles.row}>
                     <Text style={[styles.colLeft, { color: '#64748b' }]}>{`Travel (at cost) — ${e.locationName ?? dateStr}`}</Text>
                     <Text style={styles.colRight}>{`£${r.billable.toFixed(2)}`}</Text>

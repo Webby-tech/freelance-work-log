@@ -17,6 +17,13 @@ export function mileageItemAmount(miles: string | number | null | undefined, rat
   return roundMoney(m * r)
 }
 
+// How a reimbursed item reads on an invoice. Mileage says why there's no receipt for it.
+export function invoiceItemLabel(i: { description: string } & MileageLike): string {
+  return isMileageItem(i)
+    ? `${i.description} — mileage, ${describeMileage(i.miles, i.ratePerMile)} (no receipt required)`
+    : i.description
+}
+
 // "10 mi @ 45p/mi"  (pence shown to 1dp only when needed, e.g. 42.5p)
 export function describeMileage(miles: string | number | null | undefined, rate: string | number | null | undefined): string {
   const pence = roundMoney(Number(rate) * 100)

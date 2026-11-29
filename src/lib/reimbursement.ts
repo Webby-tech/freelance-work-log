@@ -9,7 +9,17 @@ export interface ReimbursableItem {
   reimbursed?: boolean | null
 }
 
+// One reimbursed item, for itemising travel on the invoice. Mileage items have miles set.
+export interface ReimbursedItemLine {
+  description: string
+  amount: number
+  miles?: string | null
+  ratePerMile?: string | null
+}
+
 export interface EntryReimbursement {
+  /** The reimbursed items themselves (present when loaded for invoices/log). */
+  lines?: ReimbursedItemLine[]
   cap: number | null
   /** Sum of items ticked "reimbursed by client". */
   flagged: number

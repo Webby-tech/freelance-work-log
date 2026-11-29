@@ -2,7 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '../index'
 import { receipts, travelExpenseItems, workEntries } from '../schema'
 import type { TravelExpenseItem } from '../schema'
-import { calculateReimbursement, type EntryReimbursement } from '../../reimbursement'
+import { calculateReimbursement, type EntryReimbursement, type ReimbursedItemLine } from '../../reimbursement'
 import { deleteStoredFiles } from '../../receipt-storage'
 import { getReceiptRowsForParents } from './receipts'
 
@@ -85,21 +85,26 @@ export async function getReimbursementByEntry(entryIds: string[]): Promise<Recor
   const rows = await db
     .select({
       entryId: travelExpenseItems.workEntryId,
+      description: travelExpenseItems.description,
       amount: travelExpenseItems.amount,
+      miles: travelExpenseItems.miles,
+      ratePerMile: travelExpenseItems.ratePerMile,
       cap: workEntries.travelReimbursementCap,
     })
     .from(travelExpenseItems)
     .innerJoin(workEntries, eq(workEntries.id, travelExpenseItems.workEntryId))
     .where(and(eq(travelExpenseItems.reimbursed, true), inArray(travelExpenseItems.workEntryId, entryIds)))
+    .orderBy(travelExpenseItems.createdAt)
 
-  const grouped = new Map<string, { cap: string | null; items: { amount: string; reimbursed: boolean }[] }>()
+  const grouped = new Map<string, { cap: string | null; items: { amount: string; reimbursed: boolean }[]; lines: ReimbursedItemLine[] }>()
   for (const r of rows) {
-    const g = grouped.get(r.entryId) ?? { cap: r.cap, items: [] }
+    const g = grouped.get(r.entryId) ?? { cap: r.cap, items: [], lines: [] }
     g.items.push({ amount: r.amount, reimbursed: true })
+    g.lines.push({ description: r.description, amount: Number(r.amount), miles: r.miles, ratePerMile: r.ratePerMile })
     grouped.set(r.entryId, g)
   }
 
   const result: Record<string, EntryReimbursement> = {}
-  for (const [id, g] of grouped) result[id] = calculateReimbursement(g.items, g.cap)
+  for (const [id, g] of grouped) result[id] = { ...calculateReimbursement(g.items, g.cap), lines: g.lines }
   return result
 }

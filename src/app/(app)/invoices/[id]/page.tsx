@@ -7,6 +7,7 @@ import { formatCurrency, formatDate, formatDateRange } from '@/lib/utils'
 import { calculateInvoiceTotals } from '@/lib/invoicing'
 import { getReimbursementByEntry } from '@/lib/db/queries/travel-expenses'
 import { getReimbursedTravelReceiptsForEntries } from '@/lib/db/queries/receipts'
+import { invoiceItemLabel } from '@/lib/mileage-items'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -140,9 +141,23 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                   <span className="shrink-0 ml-3">{formatCurrency(displayAmount)}</span>
                 </div>
                 {!isPayroll && r && r.billable > 0 && (
-                  <div className="flex justify-between text-sm text-slate-500 pl-4">
-                    <span>Travel (at cost)</span>
-                    <span className="shrink-0 ml-3">{formatCurrency(r.billable)}</span>
+                  <div className="text-sm text-slate-500 pl-4 space-y-0.5">
+                    <div className="flex justify-between">
+                      <span>Travel (at cost)</span>
+                      <span className="shrink-0 ml-3">{formatCurrency(r.billable)}</span>
+                    </div>
+                    {r.lines?.map((l, i) => (
+                      <div key={i} className="flex justify-between pl-4 text-xs text-slate-400">
+                        <span>{invoiceItemLabel(l)}</span>
+                        <span className="shrink-0 ml-3">{formatCurrency(l.amount)}</span>
+                      </div>
+                    ))}
+                    {r.excess > 0 && (
+                      <div className="flex justify-between pl-4 text-xs text-slate-400">
+                        <span>Less: above agreed travel cap</span>
+                        <span className="shrink-0 ml-3">−{formatCurrency(r.excess)}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
